@@ -46,7 +46,7 @@ from dromedary._transport_rs import http as _http_rs
 from dromedary.errors import RedirectRequested, UnusableRedirect
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
 # Re-export for backwards compatibility with code that imports the
 # HttpClient pyclass from dromedary.http.urllib.
@@ -206,7 +206,7 @@ class HttpTransport(_http_rs.HttpTransport):
         method: str,
         url: str,
         headers: dict[str, str] | None = None,
-        body: bytes | None = None,
+        body: "bytes | Iterable[bytes] | None" = None,
         follow_redirects: bool = False,
         report_activity: "Callable[[int, Literal['read', 'write']], None] | None" = None,
         fields: dict[str, str] | None = None,

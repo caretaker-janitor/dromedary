@@ -110,7 +110,7 @@ class _ConnectedTransportBase(Transport):
         method: str,
         url: str,
         headers: dict[str, str] | None = None,
-        body: bytes | None = None,
+        body: bytes | Iterable[bytes] | None = None,
         follow_redirects: bool = False,
         report_activity: Callable[[int, Literal["read", "write"]], None] | None = None,
         fields: dict[str, str] | None = None,
@@ -142,7 +142,7 @@ class http:
             method: str,
             url: str,
             headers: dict[str, str] | None = None,
-            body: bytes | None = None,
+            body: bytes | Iterable[bytes] | None = None,
             follow_redirects: bool | None = None,
             report_activity: Callable[[int, Literal["read", "write"]], None]
             | None = None,
