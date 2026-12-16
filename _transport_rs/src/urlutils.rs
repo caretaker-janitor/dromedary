@@ -169,7 +169,7 @@ fn map_urlutils_error_to_pyerr(e: dromedary::urlutils::Error) -> PyErr {
             PyValueError::new_err(("URL too short", url))
         }
         dromedary::urlutils::Error::InvalidUrlPort(url, port_str) => {
-            InvalidURL::new_err((format!("invalid port number {port_str} in url:\n{url}"),))
+            InvalidURL::new_err((url, format!("invalid port number {port_str}")))
         }
     }
 }
