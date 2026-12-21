@@ -22,7 +22,7 @@ import subprocess
 import sys
 import threading
 import weakref
-from io import BytesIO
+from io import BytesIO, UnsupportedOperation
 
 import dromedary as transport
 from dromedary import (
@@ -905,6 +905,18 @@ class TestLocalTransportWriteStream(tests.TestCaseWithTransport):
     def test_missing_directory(self):
         t = self.get_transport(".")
         self.assertRaises(NoSuchFile, t.open_write_stream, "dir/foo")
+
+
+class TestReadStreamFileno(tests.TestCaseInTempDir):
+    def test_fileno(self):
+        if sys.platform == "win32":
+            raise tests.TestNotApplicable("fileno is only provided on Unix")
+        self.build_tree_contents([("a", b"contents of a\n")])
+        with transport.get_transport_from_path(".").get("a") as f:
+            self.assertEqual(14, os.fstat(f.fileno()).st_size)
+        t = memory.MemoryTransport()
+        t.put_bytes("a", b"contents of a\n")
+        self.assertRaises(UnsupportedOperation, t.get("a").fileno)
 
 
 class TestExitKeywordArguments(tests.TestCaseInTempDir):
