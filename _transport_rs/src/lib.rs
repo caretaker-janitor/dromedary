@@ -39,6 +39,8 @@ import_exception!(dromedary.errors, RedirectRequested);
 import_exception!(dromedary.errors, UnusableRedirect);
 import_exception!(dromedary.errors, ConnectionError);
 import_exception!(dromedary.urlutils, InvalidURL);
+#[cfg(unix)]
+import_exception!(io, UnsupportedOperation);
 
 #[pyclass(subclass)]
 pub(crate) struct Transport(pub(crate) Box<dyn TransportTrait>);
@@ -329,9 +331,17 @@ struct PyStat {
     st_mtime: Option<f64>,
 }
 
-trait BufReadStream: BufRead + Seek {}
+trait BufReadStream: BufRead + Seek {
+    #[cfg(unix)]
+    fn raw_fd(&self) -> Option<std::os::unix::io::RawFd>;
+}
 
-impl BufReadStream for BufReader<Box<dyn ReadStream + Sync + Send>> {}
+impl BufReadStream for BufReader<Box<dyn ReadStream + Sync + Send>> {
+    #[cfg(unix)]
+    fn raw_fd(&self) -> Option<std::os::unix::io::RawFd> {
+        self.get_ref().raw_fd()
+    }
+}
 
 #[pyclass]
 struct PyBufReadStream {
@@ -451,6 +461,13 @@ impl PyBufReadStream {
 
     fn seekable(&self) -> bool {
         true
+    }
+
+    #[cfg(unix)]
+    fn fileno(&self) -> PyResult<i32> {
+        self.f
+            .raw_fd()
+            .ok_or_else(|| UnsupportedOperation::new_err("fileno"))
     }
 
     #[pyo3(signature = (offset, whence=None))]
