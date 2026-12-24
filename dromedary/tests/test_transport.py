@@ -875,6 +875,17 @@ class TestLocalTransportMutation(tests.TestCaseInTempDir):
         self.assertTrue(os.path.exists("test"))
         self.assertTrue(os.path.exists("test2"))
 
+    def test_os_error_keeps_errno(self):
+        if sys.platform == "win32":
+            raise tests.TestNotApplicable("no errno for Windows errors")
+        os.symlink("loop", "loop")
+        t = transport.get_transport_from_path(osutils.abspath("."))
+        for write in (t.put_bytes, t.append_bytes):
+            with self.assertRaises(OSError) as cm:
+                write("loop/file", b"data")
+            self.assertEqual(errno.ELOOP, cm.exception.errno)
+            self.assertEqual(os.strerror(errno.ELOOP), cm.exception.strerror)
+
 
 class TestLocalTransportWriteStream(tests.TestCaseWithTransport):
     def test_local_fdatasync_calls_fdatasync(self):

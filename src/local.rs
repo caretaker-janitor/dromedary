@@ -204,11 +204,19 @@ impl Transport for LocalTransport {
         permissions: Option<Permissions>,
     ) -> Result<u64> {
         let path = self._abspath(relpath)?;
+        // tempfile_in() and NamedTempFile's own I/O wrap OS errors with the
+        // path, which drops their errno, so open and write the file directly.
         let mut tmpfile = tempfile::Builder::new()
-            .tempfile_in(path.parent().unwrap())
+            .make_in(path.parent().unwrap(), |p| {
+                let mut options = File::options();
+                options.read(true).write(true).create_new(true);
+                #[cfg(unix)]
+                std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+                options.open(p)
+            })
             .map_err(|e| map_io_err_to_transport_err(e, Some(relpath)))?;
 
-        let n = std::io::copy(f, &mut tmpfile)
+        let n = std::io::copy(f, tmpfile.as_file_mut())
             .map_err(|e| map_io_err_to_transport_err(e, Some(relpath)))?;
         let f = tmpfile
             .persist(&path)

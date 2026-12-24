@@ -1,7 +1,7 @@
 use crate::{
     Error, Lock, LockError, ReadStream, Result, Stat, Transport, Url, UrlFragment, WriteStream,
 };
-use pyo3::exceptions::PyValueError;
+use pyo3::exceptions::{PyOSError, PyValueError};
 use pyo3::import_exception;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
@@ -131,7 +131,20 @@ pub fn map_transport_err_to_py_err(
             PathNotChild::new_err((p.map(|p| p.to_string()).unwrap_or_default(), "".to_string()))
         }
         Error::UrlutilsError(_e) => InvalidURL::new_err((p.map(|p| p.to_string()),)),
-        Error::Io(e) => e.into(),
+        Error::Io(e) => match e.raw_os_error() {
+            // On Windows this is a Windows error code, not an errno.
+            #[cfg(unix)]
+            Some(errno) => Python::attach(|py| {
+                match py
+                    .import("os")
+                    .and_then(|os| os.call_method1("strerror", (errno,)))
+                {
+                    Ok(strerror) => PyOSError::new_err((errno, strerror.unbind())),
+                    Err(err) => err,
+                }
+            }),
+            _ => e.into(),
+        },
         Error::UnexpectedEof => PyValueError::new_err("Unexpected EOF"),
         Error::LockContention(name) => LockContention::new_err((name,)),
         Error::LockFailed(name, error) => LockFailed::new_err((name, error)),
